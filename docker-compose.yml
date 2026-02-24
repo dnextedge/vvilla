@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: vvilla
+      POSTGRES_PASSWORD: vvilla
+      POSTGRES_DB: vvilla
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - '6379:6379'
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://vvilla:vvilla@postgres:5432/vvilla
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+      PAYSTACK_SECRET: ${PAYSTACK_SECRET:-stub}
+      FLUTTERWAVE_SECRET: ${FLUTTERWAVE_SECRET:-stub}
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - '4000:4000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:4000
+      NEXT_PUBLIC_GOOGLE_MAPS_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_KEY:-}
+    depends_on:
+      - api
+    ports:
+      - '3000:3000'
+
+volumes:
+  pgdata:

@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  GUEST
+  HOST
+  ADMIN
+}
+
+enum ListingType {
+  SHORT_STAY
+  LONG_STAY
+}
+
+enum ListingCategory {
+  SHORTLET
+  VILLA
+  SERVICED_APARTMENT
+  ROOM
+  APARTMENT
+  CORPORATE
+}
+
+enum BookingMode {
+  INSTANT
+  REQUEST_TO_BOOK
+  INQUIRY_ONLY
+}
+
+enum BookingStatus {
+  PENDING_HOST_APPROVAL
+  AWAITING_PAYMENT
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  CHECKED_OUT
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  FLUTTERWAVE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  name           String
+  role           UserRole
+  trustedHost    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  listings       Listing[]
+  bookings       Booking[]    @relation("GuestBookings")
+  inquiries      Inquiry[]
+  payouts        Payout[]
+}
+
+model Location {
+  id             String       @id @default(cuid())
+  state          String
+  city           String
+  area           String
+  lat            Float
+  lng            Float
+  listings       Listing[]
+
+  @@index([state, city, area])
+}
+
+model Listing {
+  id             String        @id @default(cuid())
+  title          String
+  description    String
+  hostId         String
+  host           User          @relation(fields: [hostId], references: [id])
+  locationId     String
+  location       Location      @relation(fields: [locationId], references: [id])
+  type           ListingType
+  category       ListingCategory
+  isVanisOwned   Boolean       @default(false)
+  bookingMode    BookingMode
+  basePrice      Int
+  cleaningFee    Int           @default(0)
+  airportFee     Int           @default(0)
+  instantBook    Boolean       @default(false)
+  images         Json?
+  createdAt      DateTime      @default(now())
+  bookings       Booking[]
+  inquiries      Inquiry[]
+  reviews        Review[]
+
+  @@index([type, category])
+}
+
+model PromoCode {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  discountPct    Int
+  maxDiscount    Int
+  minNights      Int          @default(1)
+  usageLimit     Int?
+  usageCount     Int          @default(0)
+  active         Boolean      @default(true)
+}
+
+model Booking {
+  id                  String        @id @default(cuid())
+  listingId           String
+  listing             Listing       @relation(fields: [listingId], references: [id])
+  guestId             String
+  guest               User          @relation("GuestBookings", fields: [guestId], references: [id])
+  checkIn             DateTime
+  checkOut            DateTime
+  guests              Int
+  status              BookingStatus
+  promoCodeId         String?
+  promoCode           PromoCode?    @relation(fields: [promoCodeId], references: [id])
+  airportPickup       Boolean       @default(false)
+  airportDetails      String?
+  totalAmount         Int
+  commissionAmount    Int
+  escrowReleaseAt     DateTime?
+  createdAt           DateTime      @default(now())
+  payment             Payment?
+  review              Review?
+}
+
+model Inquiry {
+  id             String       @id @default(cuid())
+  listingId      String
+  listing        Listing      @relation(fields: [listingId], references: [id])
+  guestId        String
+  guest          User         @relation(fields: [guestId], references: [id])
+  message        String
+  approved       Boolean      @default(false)
+  leaseUrl       String?
+  createdAt      DateTime     @default(now())
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  bookingId      String          @unique
+  booking        Booking         @relation(fields: [bookingId], references: [id])
+  provider       PaymentProvider
+  providerRef    String          @unique
+  status         PaymentStatus
+  amount         Int
+  escrowed       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+}
+
+model Payout {
+  id             String       @id @default(cuid())
+  hostId         String
+  host           User         @relation(fields: [hostId], references: [id])
+  bookingId      String       @unique
+  amount         Int
+  fastTrack      Boolean      @default(false)
+  releasedAt     DateTime?
+}
+
+model Review {
+  id             String       @id @default(cuid())
+  bookingId      String       @unique
+  booking        Booking      @relation(fields: [bookingId], references: [id])
+  listingId      String
+  listing        Listing      @relation(fields: [listingId], references: [id])
+  guestId        String
+  rating         Int
+  comment        String
+  createdAt      DateTime     @default(now())
+}
+
+model SeoPage {
+  id             String       @id @default(cuid())
+  path           String       @unique
+  title          String
+  body           String
+  aiDraft        String?
+  published      Boolean      @default(false)
+  updatedAt      DateTime     @updatedAt
+}
